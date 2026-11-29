@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace = "com.amk.stickermaker"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.amk.stickermaker"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 2
         versionName = "1.0.1"
 
@@ -44,20 +44,6 @@ android {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("stickerRelease")
-        }
-    }
-
-    applicationVariants.all {
-        val variant = this
-        variant.outputs.all {
-            val output = this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl
-            val isRelease = variant.buildType.name == "release"
-            val fileName = if (isRelease) {
-                "StickerMaker-v${variant.versionName}.apk"
-            } else {
-                "StickerMaker-v${variant.versionName}-debug.apk"
-            }
-            output?.outputFileName = fileName
         }
     }
 
@@ -117,32 +103,15 @@ dependencies {
     implementation(libs.media3.common)
 }
 
-// Automatically copy every built APK directly to root /apk folder
-tasks.register("copyApkToOutput") {
-    doLast {
-        val destFolder = file("${rootDir}/apk")
-        if (!destFolder.exists()) destFolder.mkdirs()
-
-        val buildDir = layout.buildDirectory.asFile.get()
-        val apkTree = fileTree("${buildDir}/outputs/apk") {
-            include("**/*.apk")
-        }
-
-        apkTree.forEach { apkFile ->
-            val isRelease = apkFile.name.contains("release", ignoreCase = true)
-            val targetName = if (isRelease) {
-                "StickerMaker-v${android.defaultConfig.versionName}.apk"
-            } else {
-                "StickerMaker-v${android.defaultConfig.versionName}-debug.apk"
-            }
-            val targetFile = File(destFolder, targetName)
-            apkFile.copyTo(targetFile, overwrite = true)
-            println(">>> [AUTO-COPY] APK ready at: ${targetFile.absolutePath}")
-        }
-    }
+// Automatically copy built release APK directly to root /apk folder
+tasks.register<Copy>("copyApkToOutput") {
+    from(layout.buildDirectory.dir("outputs/apk/release"))
+    into(rootProject.layout.projectDirectory.dir("apk"))
+    include("*.apk")
+    rename { "StickerMaker-v${android.defaultConfig.versionName}.apk" }
 }
 
-tasks.matching { it.name.startsWith("assemble") }.configureEach {
+tasks.matching { it.name == "assembleRelease" }.configureEach {
     finalizedBy("copyApkToOutput")
 }
 

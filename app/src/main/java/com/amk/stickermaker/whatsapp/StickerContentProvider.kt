@@ -102,7 +102,7 @@ class StickerContentProvider : ContentProvider() {
         val packs = repository.loadPacks()
         for (pack in packs) {
             cursor.addRow(
-                arrayOf(
+                arrayOf<Any?>(
                     pack.identifier,
                     pack.name,
                     pack.publisher,
@@ -133,7 +133,7 @@ class StickerContentProvider : ContentProvider() {
         if (pack != null) {
             for (sticker in pack.stickers) {
                 cursor.addRow(
-                    arrayOf(
+                    arrayOf<Any?>(
                         sticker.imageFileName,
                         sticker.emojis.joinToString(","),
                         ""
