@@ -37,6 +37,21 @@ class MainActivity : ComponentActivity() {
     private val repository by lazy { (application as StickerApplication).repository }
     private val updaterManager by lazy { (application as StickerApplication).updaterManager }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 200) {
+            if (resultCode == RESULT_OK) {
+                Toast.makeText(this, "تمت إضافة حزمة الملصقات إلى واتساب بنجاح! 🎉", Toast.LENGTH_LONG).show()
+            } else if (resultCode == RESULT_CANCELED) {
+                val validationError = data?.getStringExtra("validation_error")
+                if (!validationError.isNullOrBlank()) {
+                    Toast.makeText(this, "تنبيه واتساب: $validationError", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

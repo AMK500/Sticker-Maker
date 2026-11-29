@@ -57,22 +57,25 @@ object WhatsAppUtil {
             return false
         }
 
-        // 1. Ensure tray icon exists and is valid 96x96 PNG
         val repo = (activity.application as? StickerApplication)?.repository
+
+        // 1. Ensure tray icon is strictly generated and valid (96x96 PNG < 50KB)
         repo?.ensureTrayIcon(pack)
 
-        // 2. Normalize animated vs static stickers
-        // WhatsApp strict rule: all stickers in pack must be animated OR all static. Mixed is rejected.
-        val hasAnimated = pack.stickers.any { it.isAnimated }
+        // 2. Strict WhatsApp Rule: All stickers in a pack MUST be animated OR all static.
+        // If the pack has any animated sticker, we must ensure EVERY sticker in this pack is an Animated WebP.
+        val hasAnimatedSticker = pack.stickers.any { it.isAnimated }
         val packDir = File(activity.filesDir, "stickers_asset/${pack.identifier}")
 
-        if (hasAnimated) {
-            // Ensure every static sticker in this pack is converted to Animated WebP
+        if (hasAnimatedSticker) {
             for (sticker in pack.stickers) {
-                if (!sticker.isAnimated) {
-                    val file = File(packDir, sticker.imageFileName)
-                    if (file.exists()) {
-                        val bmp = BitmapFactory.decodeFile(file.absolutePath)
+                val file = File(packDir, sticker.imageFileName)
+                if (file.exists()) {
+                    // Check if file is static WebP (doesn't contain "ANIM")
+                    val bytes = file.readBytes()
+                    val text = String(bytes.take(100).toByteArray(), Charsets.US_ASCII)
+                    if (!text.contains("ANIM")) {
+                        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                         if (bmp != null) {
                             VideoProcessor.createAnimatedWebpFromStatic(bmp, file)
                         }
@@ -84,14 +87,21 @@ object WhatsAppUtil {
             repo?.addOrUpdatePack(pack.copy(animatedStickerPack = false))
         }
 
-        // 3. Grant URI read permission to target WhatsApp package
+        // 3. Grant URI read permission explicitly to WhatsApp for all provider endpoints
         try {
-            val providerUri = Uri.parse("content://${StickerContentProvider.AUTHORITY}")
-            activity.grantUriPermission(
-                targetPackage,
-                providerUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
+            val baseUri = Uri.parse("content://${StickerContentProvider.AUTHORITY}")
+            val metadataUri = Uri.parse("content://${StickerContentProvider.AUTHORITY}/metadata")
+            val metadataPackUri = Uri.parse("content://${StickerContentProvider.AUTHORITY}/metadata/${pack.identifier}")
+            val stickersUri = Uri.parse("content://${StickerContentProvider.AUTHORITY}/stickers/${pack.identifier}")
+            val assetsUri = Uri.parse("content://${StickerContentProvider.AUTHORITY}/stickers_asset/${pack.identifier}")
+
+            listOf(baseUri, metadataUri, metadataPackUri, stickersUri, assetsUri).forEach { uri ->
+                activity.grantUriPermission(
+                    targetPackage,
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
         } catch (ignored: Exception) {}
 
         val intent = Intent().apply {
