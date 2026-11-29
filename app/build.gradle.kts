@@ -47,6 +47,20 @@ android {
         }
     }
 
+    applicationVariants.all {
+        val variant = this
+        variant.outputs.all {
+            val output = this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl
+            val isRelease = variant.buildType.name == "release"
+            val fileName = if (isRelease) {
+                "StickerMaker-v${variant.versionName}.apk"
+            } else {
+                "StickerMaker-v${variant.versionName}-debug.apk"
+            }
+            output?.outputFileName = fileName
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -102,3 +116,33 @@ dependencies {
     implementation(libs.media3.effect)
     implementation(libs.media3.common)
 }
+
+// Automatically copy every built APK directly to root /apk folder
+tasks.register("copyApkToOutput") {
+    doLast {
+        val destFolder = file("${rootDir}/apk")
+        if (!destFolder.exists()) destFolder.mkdirs()
+
+        val buildDir = layout.buildDirectory.asFile.get()
+        val apkTree = fileTree("${buildDir}/outputs/apk") {
+            include("**/*.apk")
+        }
+
+        apkTree.forEach { apkFile ->
+            val isRelease = apkFile.name.contains("release", ignoreCase = true)
+            val targetName = if (isRelease) {
+                "StickerMaker-v${android.defaultConfig.versionName}.apk"
+            } else {
+                "StickerMaker-v${android.defaultConfig.versionName}-debug.apk"
+            }
+            val targetFile = File(destFolder, targetName)
+            apkFile.copyTo(targetFile, overwrite = true)
+            println(">>> [AUTO-COPY] APK ready at: ${targetFile.absolutePath}")
+        }
+    }
+}
+
+tasks.matching { it.name.startsWith("assemble") }.configureEach {
+    finalizedBy("copyApkToOutput")
+}
+
