@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">صانع الملصقات</string>
+    <string name="add_to_whatsapp">إضافة إلى واتساب</string>
+    <string name="add_to_business">إضافة لواتساب الأعمال</string>
+    <string name="video_sticker_with_audio">ملصق فيديو بالصوت</string>
+    <string name="content_provider_authority">com.amk.stickermaker.stickercontentprovider</string>
+</resources>
