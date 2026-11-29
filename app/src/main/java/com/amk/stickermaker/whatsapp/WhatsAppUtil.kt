@@ -5,9 +5,12 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import com.amk.stickermaker.StickerApplication
+import com.amk.stickermaker.media.VideoProcessor
 import com.amk.stickermaker.model.StickerPack
 import java.io.File
 
@@ -54,12 +57,50 @@ object WhatsAppUtil {
             return false
         }
 
+        // 1. Ensure tray icon exists and is valid 96x96 PNG
+        val repo = (activity.application as? StickerApplication)?.repository
+        repo?.ensureTrayIcon(pack)
+
+        // 2. Normalize animated vs static stickers
+        // WhatsApp strict rule: all stickers in pack must be animated OR all static. Mixed is rejected.
+        val hasAnimated = pack.stickers.any { it.isAnimated }
+        val packDir = File(activity.filesDir, "stickers_asset/${pack.identifier}")
+
+        if (hasAnimated) {
+            // Ensure every static sticker in this pack is converted to Animated WebP
+            for (sticker in pack.stickers) {
+                if (!sticker.isAnimated) {
+                    val file = File(packDir, sticker.imageFileName)
+                    if (file.exists()) {
+                        val bmp = BitmapFactory.decodeFile(file.absolutePath)
+                        if (bmp != null) {
+                            VideoProcessor.createAnimatedWebpFromStatic(bmp, file)
+                        }
+                    }
+                }
+            }
+            repo?.addOrUpdatePack(pack.copy(animatedStickerPack = true))
+        } else {
+            repo?.addOrUpdatePack(pack.copy(animatedStickerPack = false))
+        }
+
+        // 3. Grant URI read permission to target WhatsApp package
+        try {
+            val providerUri = Uri.parse("content://${StickerContentProvider.AUTHORITY}")
+            activity.grantUriPermission(
+                targetPackage,
+                providerUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (ignored: Exception) {}
+
         val intent = Intent().apply {
             action = ACTION_ENABLE_STICKER_PACK
             putExtra(EXTRA_STICKER_PACK_ID, pack.identifier)
             putExtra(EXTRA_STICKER_PACK_AUTHORITY, StickerContentProvider.AUTHORITY)
             putExtra(EXTRA_STICKER_PACK_NAME, pack.name)
             setPackage(targetPackage)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 
         return try {

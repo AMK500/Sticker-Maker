@@ -141,6 +141,46 @@ object VideoProcessor {
     }
 
     /**
+     * Converts a video segment into a real Animated WebP sticker (512x512, <500KB)
+     * compliant with WhatsApp's official animated sticker specification.
+     */
+    suspend fun createAnimatedStickerFromVideo(
+        context: Context,
+        videoUri: Uri,
+        outputFile: File,
+        startMs: Long,
+        endMs: Long,
+        targetFrames: Int = 14
+    ): Boolean = withContext(Dispatchers.IO) {
+        val duration = (endMs - startMs).coerceIn(800L, 3000L) // WhatsApp allows max 3 sec
+        val frames = extractFrames(context, videoUri, startMs, startMs + duration, maxFrames = targetFrames)
+        if (frames.isEmpty()) return@withContext false
+
+        val frameDuration = (duration / frames.size).toInt().coerceIn(60, 200)
+
+        // Try encoding with quality 65
+        var success = AnimatedWebpEncoder.encode(frames, outputFile, frameDurationMs = frameDuration, quality = 65)
+
+        // Ensure strictly under 500 KB (WhatsApp hard limit)
+        if (outputFile.exists() && outputFile.length() > 470 * 1024) {
+            val halfFrames = frames.filterIndexed { index, _ -> index % 2 == 0 }
+            val newDuration = frameDuration * 2
+            success = AnimatedWebpEncoder.encode(halfFrames, outputFile, frameDurationMs = newDuration, quality = 45)
+        }
+
+        success && outputFile.exists() && outputFile.length() < 500 * 1024
+    }
+
+    /**
+     * Creates an animated WebP from a static image (2 identical frames)
+     * so that mixed packs can be 100% compliant with WhatsApp's animated pack requirements.
+     */
+    fun createAnimatedWebpFromStatic(sourceBitmap: Bitmap, outputFile: File): Boolean {
+        val resized = ImageUtils.resizeAndPad(sourceBitmap, ImageUtils.STICKER_SIZE)
+        return AnimatedWebpEncoder.encode(listOf(resized, resized), outputFile, frameDurationMs = 500, quality = 80)
+    }
+
+    /**
      * Extracts video frames as bitmaps for creating animated sticker previews or WebP
      */
     suspend fun extractFrames(

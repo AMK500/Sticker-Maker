@@ -157,16 +157,20 @@ class StickerContentProvider : ContentProvider() {
 
     override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor? {
         val match = MATCHER.match(uri)
-        if (match == STICKERS_ASSET_CODE) {
+        if (match == STICKERS_ASSET_CODE || match == STICKER_PACK_TRAY_ICON_CODE) {
             val segments = uri.pathSegments
-            val packIdentifier = segments[segments.size - 2]
-            val fileName = segments[segments.size - 1]
+            val packIdentifier = if (segments.size >= 2) segments[segments.size - 2] else ""
+            val fileName = segments.last()
+            val pack = repository.getPack(packIdentifier)
+            if (pack != null) {
+                repository.ensureTrayIcon(pack)
+            }
             val file = repository.getStickerFile(packIdentifier, fileName)
             if (file.exists()) {
                 val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
                 return AssetFileDescriptor(pfd, 0, AssetFileDescriptor.UNKNOWN_LENGTH)
             }
-            throw FileNotFoundException("Sticker file not found: ${file.absolutePath}")
+            throw FileNotFoundException("Sticker asset file not found: ${file.absolutePath}")
         }
         return super.openAssetFile(uri, mode)
     }

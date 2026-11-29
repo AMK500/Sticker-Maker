@@ -1,9 +1,9 @@
 {
-  "versionCode": 2,
-  "versionName": "1.0.1",
-  "apkUrl": "https://github.com/AMK500/Sticker-Maker/releases/download/v1.0.1/StickerMaker-v1.0.1.apk",
-  "changelogAr": "🎉 تحديث جديد v1.0.1:\n• 🎬 دعم ملصقات الفيديو بالصوت في واتساب وإرسالها مباشرة لمحادثاتك.\n• 🖼️ دعم جميع صيغ الصور والفيديو: PNG, JPG, GIF, WebP, MP4, MKV, MOV.\n• ✂️ أستوديو مونتاج واقتصاص زمني للفيديو واختيار أشكال دائرية ومربعة.\n• 📦 تصدير الحزم مباشرة إلى واتساب الرسمي وواتساب للأعمال بنقرة واحدة.\n• 🔄 نظام فحص وتنزيل التحديثات التلقائي من داخل التطبيق عبر GitHub.",
-  "changelogEn": "🎉 Update v1.0.1:\n• 🎬 WhatsApp Video Stickers with Audio support.\n• 🖼️ Support for all image and video formats (PNG, JPG, GIF, WebP, MP4, MKV, MOV).\n• ✂️ Video Studio with quick trim, audio toggle, and circular/square masking.\n• 📦 Direct 1-tap export to WhatsApp and WhatsApp Business.\n• 🔄 Seamless In-App GitHub Updates with one-click install.",
+  "versionCode": 3,
+  "versionName": "1.0.2",
+  "apkUrl": "https://github.com/AMK500/Sticker-Maker/releases/download/v1.0.2/StickerMaker-v1.0.2.apk",
+  "changelogAr": "🎉 تحديث شامل v1.0.2:\n• 🎨 اعتماد أيقونة التطبيق الرسمية الجديدة.\n• 🛠️ حل مشكلة (There's a problem with the sticker pack) وضمان قبول الحزم في واتساب فوراً.\n• 🎬 دعم كامل للملصقات المتحركة الحقيقية (Animated WebP <500KB) مع معاينة واختبار حركة الملصق قبل الحفظ.\n• 📱 محاذاة أزرار الإضافة لواتساب فوق أزرار التنقل السفلية للهاتف بدقة ومنع التداخل.\n• 🔊 إمكانية معاينة صوت الملصق وتشغيله من داخل الحزمة.",
+  "changelogEn": "🎉 Major Update v1.0.2:\n• 🎨 New official app icon applied.\n• 🛠️ Fixed WhatsApp sticker pack import error.\n• 🎬 Real Animated WebP sticker generator with live preview.\n• 📱 Bottom navigation bar padding fixed.\n• 🔊 In-pack sticker preview with audio playback.",
   "releaseDate": "2026-11-29",
   "isForceUpdate": false,
   "fileSizeBytes": 0

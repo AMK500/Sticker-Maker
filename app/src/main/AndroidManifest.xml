@@ -36,9 +36,9 @@
         android:allowBackup="true"
         android:dataExtractionRules="@xml/file_paths"
         android:fullBackupContent="false"
-        android:icon="@android:drawable/ic_menu_gallery"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@android:drawable/ic_menu_gallery"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.StickerMaker"
         android:requestLegacyExternalStorage="true"
@@ -61,7 +61,7 @@
             android:authorities="com.amk.stickermaker.stickercontentprovider"
             android:enabled="true"
             android:exported="true"
-            android:readPermission="com.whatsapp.sticker.READ" />
+            android:grantUriPermissions="true" />
 
         <!-- FileProvider for In-App APK Updates & Media Sharing -->
         <provider

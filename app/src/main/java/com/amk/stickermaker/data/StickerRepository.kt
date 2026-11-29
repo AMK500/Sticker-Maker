@@ -61,6 +61,7 @@ class StickerRepository(private val context: Context) {
     }
 
     fun addOrUpdatePack(pack: StickerPack) {
+        ensureTrayIcon(pack)
         val current = _packs.value.toMutableList()
         val index = current.indexOfFirst { it.identifier == pack.identifier }
         if (index >= 0) {
@@ -69,6 +70,39 @@ class StickerRepository(private val context: Context) {
             current.add(pack)
         }
         savePacks(current)
+    }
+
+    fun ensureTrayIcon(pack: StickerPack) {
+        try {
+            val packDir = getPackDirectory(pack.identifier)
+            val trayName = pack.trayImageFile.ifBlank { "tray_icon.png" }
+            val trayFile = File(packDir, trayName)
+            if (!trayFile.exists() || trayFile.length() == 0L) {
+                val firstSticker = pack.stickers.firstOrNull()
+                if (firstSticker != null) {
+                    val stickerFile = File(packDir, firstSticker.imageFileName)
+                    if (stickerFile.exists()) {
+                        val bmp = android.graphics.BitmapFactory.decodeFile(stickerFile.absolutePath)
+                        if (bmp != null) {
+                            val trayBmp = com.amk.stickermaker.media.ImageUtils.createTrayIcon(bmp)
+                            com.amk.stickermaker.media.ImageUtils.saveAsPng(trayBmp, trayFile)
+                            return
+                        }
+                    }
+                }
+                // Generate default 96x96 PNG
+                val defaultBmp = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(defaultBmp)
+                val paint = android.graphics.Paint().apply {
+                    color = android.graphics.Color.parseColor("#25D366")
+                    isAntiAlias = true
+                }
+                canvas.drawRoundRect(0f, 0f, 96f, 96f, 24f, 24f, paint)
+                com.amk.stickermaker.media.ImageUtils.saveAsPng(defaultBmp, trayFile)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     fun deletePack(identifier: String) {

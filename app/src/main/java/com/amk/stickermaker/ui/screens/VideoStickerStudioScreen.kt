@@ -1,9 +1,11 @@
 package com.amk.stickermaker.ui.screens
 
+import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,6 +14,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,22 +24,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import com.amk.stickermaker.media.ImageUtils
 import com.amk.stickermaker.media.VideoProcessor
 import com.amk.stickermaker.model.Sticker
 import com.amk.stickermaker.model.StickerPack
 import com.amk.stickermaker.ui.theme.WhatsAppDarkGreen
 import com.amk.stickermaker.ui.theme.WhatsAppGreen
 import com.amk.stickermaker.whatsapp.WhatsAppUtil
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -51,10 +58,16 @@ fun VideoStickerStudioScreen(
     var selectedVideoUri by remember { mutableStateOf<Uri?>(null) }
     var videoDurationMs by remember { mutableLongStateOf(0L) }
     var startMs by remember { mutableFloatStateOf(0f) }
-    var endMs by remember { mutableFloatStateOf(5000f) }
+    var endMs by remember { mutableFloatStateOf(3000f) }
     var includeAudio by remember { mutableStateOf(true) }
     var isCircularShape by remember { mutableStateOf(false) }
     var isProcessing by remember { mutableStateOf(false) }
+    var processingMessage by remember { mutableStateOf("") }
+
+    // Test & Preview Dialog state
+    var showTestDialog by remember { mutableStateOf(false) }
+    var previewFrames by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
+    var currentFrameIndex by remember { mutableIntStateOf(0) }
 
     val videoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -64,7 +77,7 @@ fun VideoStickerStudioScreen(
             val info = VideoProcessor.getVideoInfo(context, uri)
             videoDurationMs = info.durationMs
             startMs = 0f
-            endMs = minOf(5000f, info.durationMs.toFloat().coerceAtLeast(1000f))
+            endMs = minOf(3000f, info.durationMs.toFloat().coerceAtLeast(1000f))
             includeAudio = info.hasAudio
         }
     }
@@ -88,13 +101,84 @@ fun VideoStickerStudioScreen(
         }
     }
 
+    // Animate preview frames inside Test Dialog
+    LaunchedEffect(showTestDialog, previewFrames) {
+        if (showTestDialog && previewFrames.isNotEmpty()) {
+            while (showTestDialog) {
+                currentFrameIndex = (currentFrameIndex + 1) % previewFrames.size
+                delay(100)
+            }
+        }
+    }
+
+    fun saveAnimatedStickerToPack() {
+        val uri = selectedVideoUri ?: return
+        val pack = currentPack ?: return
+        scope.launch {
+            isProcessing = true
+            processingMessage = "جاري إنشاء ملصق متحرك لواتساب (< 500KB)..."
+
+            val packDir = File(context.filesDir, "stickers_asset/${pack.identifier}")
+            packDir.mkdirs()
+
+            val webpFileName = "sticker_${System.currentTimeMillis()}.webp"
+            val stickerFile = File(packDir, webpFileName)
+
+            val success = VideoProcessor.createAnimatedStickerFromVideo(
+                context = context,
+                videoUri = uri,
+                outputFile = stickerFile,
+                startMs = startMs.toLong(),
+                endMs = endMs.toLong(),
+                targetFrames = 14
+            )
+
+            if (success) {
+                var audioFileName: String? = null
+                if (includeAudio) {
+                    processingMessage = "جاري استخراج الصوت النقي للملصق..."
+                    val audioFile = File(packDir, "audio_${System.currentTimeMillis()}.mp4")
+                    val audioOk = VideoProcessor.trimVideoWithAudio(
+                        context = context,
+                        inputUri = uri,
+                        outputFile = audioFile,
+                        startMs = startMs.toLong(),
+                        endMs = endMs.toLong(),
+                        includeAudio = true
+                    )
+                    if (audioOk && audioFile.exists()) {
+                        audioFileName = audioFile.name
+                    }
+                }
+
+                val newSticker = Sticker(
+                    imageFileName = webpFileName,
+                    emojis = listOf("🎬", "✨"),
+                    size = stickerFile.length(),
+                    isAnimated = true,
+                    isVideoStickerWithAudio = includeAudio,
+                    audioFileName = audioFileName
+                )
+
+                isProcessing = false
+                showTestDialog = false
+                onSaveToPack(newSticker, stickerFile)
+                Toast.makeText(context, "تم حفظ الملصق المتحرك بنجاح في الحزمة!", Toast.LENGTH_LONG).show()
+                onBackClick()
+            } else {
+                isProcessing = false
+                Toast.makeText(context, "فشل إنشاء الملصق، يرجى تقليل مدة المقطع", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("أستوديو ملصق الفيديو بالصوت", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "رجوع")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع")
                     }
                 }
             )
@@ -109,7 +193,7 @@ fun VideoStickerStudioScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (selectedVideoUri == null) {
-                // Empty state to pick video
+                // Video Picker Card
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -150,7 +234,7 @@ fun VideoStickerStudioScreen(
                     }
                 }
             } else {
-                // Video Preview Player
+                // Video Player Box
                 Box(
                     modifier = Modifier
                         .size(260.dp)
@@ -168,7 +252,6 @@ fun VideoStickerStudioScreen(
                         modifier = Modifier.fillMaxSize()
                     )
 
-                    // Audio Indicator badge
                     if (includeAudio) {
                         Surface(
                             modifier = Modifier
@@ -178,7 +261,7 @@ fun VideoStickerStudioScreen(
                             color = WhatsAppGreen
                         ) {
                             Icon(
-                                Icons.Default.VolumeUp,
+                                Icons.AutoMirrored.Filled.VolumeUp,
                                 contentDescription = null,
                                 tint = Color.White,
                                 modifier = Modifier
@@ -200,7 +283,7 @@ fun VideoStickerStudioScreen(
                     Text("اختيار فيديو آخر")
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 // Trimming controls
                 Card(
@@ -219,7 +302,7 @@ fun VideoStickerStudioScreen(
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                "${String.format("%.1f", (endMs - startMs) / 1000f)} ثوانٍ",
+                                "${String.format("%.1f", (endMs - startMs) / 1000f)} ثوانٍ (الحد الأقصى 3ث لواتساب)",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = WhatsAppGreen
                             )
@@ -249,7 +332,7 @@ fun VideoStickerStudioScreen(
                         Slider(
                             value = endMs,
                             onValueChange = {
-                                if (it > startMs + 500f) {
+                                if (it > startMs + 500f && it <= startMs + 3000f) {
                                     endMs = it
                                 }
                             },
@@ -289,7 +372,7 @@ fun VideoStickerStudioScreen(
                             )
                         }
 
-                        Divider(modifier = Modifier.padding(vertical = 8.dp))
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -312,19 +395,74 @@ fun VideoStickerStudioScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 if (isProcessing) {
                     CircularProgressIndicator(color = WhatsAppGreen)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("جاري معالجة ملصق الفيديو بالصوت...")
+                    Text(processingMessage.ifBlank { "جاري المعالجة..." })
                 } else {
-                    // Action 1: Direct Share to WhatsApp
-                    Button(
+                    // Button 1: Test & Preview Sticker Live
+                    OutlinedButton(
                         onClick = {
                             selectedVideoUri?.let { uri ->
                                 scope.launch {
                                     isProcessing = true
+                                    processingMessage = "جاري استخراج إطارات الملصق للمعاينة..."
+                                    val frames = VideoProcessor.extractFrames(
+                                        context = context,
+                                        videoUri = uri,
+                                        startMs = startMs.toLong(),
+                                        endMs = endMs.toLong(),
+                                        maxFrames = 12
+                                    )
+                                    previewFrames = frames
+                                    isProcessing = false
+                                    showTestDialog = true
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Default.PlayCircle, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("معاينة واختبار حركة الملصق", fontWeight = FontWeight.Bold)
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Button 2: Save as WhatsApp Animated Sticker to Pack
+                    if (currentPack != null) {
+                        Button(
+                            onClick = { saveAnimatedStickerToPack() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen)
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                "تأكيد وحفظ كملصق متحرك لواتساب",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+
+                    // Button 3: Direct video share with audio
+                    FilledTonalButton(
+                        onClick = {
+                            selectedVideoUri?.let { uri ->
+                                scope.launch {
+                                    isProcessing = true
+                                    processingMessage = "جاري تجهيز مقطع الفيديو للمشاركة..."
                                     val outFile = File(
                                         context.cacheDir,
                                         "video_sticker_${System.currentTimeMillis()}.mp4"
@@ -348,62 +486,94 @@ fun VideoStickerStudioScreen(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen)
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp)
                     ) {
-                        Icon(Icons.Default.Send, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
+                        Text("مشاركة كفيديو سريع بالصوت للمحادثة")
+                    }
+                }
+            }
+        }
+    }
+
+    // Live Sticker Test & Preview Dialog
+    if (showTestDialog && previewFrames.isNotEmpty()) {
+        Dialog(onDismissRequest = { showTestDialog = false }) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "معاينة حركة الملصق (Animated WebP)",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Animate through extracted frames
+                    Box(
+                        modifier = Modifier
+                            .size(200.dp)
+                            .clip(if (isCircularShape) CircleShape else RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val currentBmp = previewFrames.getOrNull(currentFrameIndex)
+                        if (currentBmp != null) {
+                            Image(
+                                bitmap = currentBmp.asImageBitmap(),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = WhatsAppGreen.copy(alpha = 0.15f)
+                    ) {
                         Text(
-                            "مشاركة كملصق فيديو بالصوت إلى واتساب",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            text = "جاهز لواتساب: 512×512 • متحرك • أقل من 500KB",
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = WhatsAppGreen
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                    // Action 2: Save as animated sticker in pack if pack is selected
-                    if (currentPack != null) {
-                        FilledTonalButton(
-                            onClick = {
-                                selectedVideoUri?.let { uri ->
-                                    scope.launch {
-                                        isProcessing = true
-                                        val thumb = VideoProcessor.extractThumbnail(context, uri, startMs.toLong())
-                                        if (thumb != null) {
-                                            val fileName = "sticker_${System.currentTimeMillis()}.webp"
-                                            val packDir = File(context.filesDir, "stickers_asset/${currentPack.identifier}")
-                                            packDir.mkdirs()
-                                            val stickerFile = File(packDir, fileName)
-                                            ImageUtils.saveAsWebp(thumb, stickerFile, 85)
-
-                                            val newSticker = Sticker(
-                                                imageFileName = fileName,
-                                                emojis = listOf("🎬", "✨"),
-                                                size = stickerFile.length(),
-                                                isAnimated = true,
-                                                isVideoStickerWithAudio = includeAudio
-                                            )
-                                            isProcessing = false
-                                            onSaveToPack(newSticker, stickerFile)
-                                            Toast.makeText(context, "تمت إضافة الملصق للحزمة!", Toast.LENGTH_SHORT).show()
-                                            onBackClick()
-                                        } else {
-                                            isProcessing = false
-                                            Toast.makeText(context, "فشل إنشاء الملصق", Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp),
-                            shape = RoundedCornerShape(14.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showTestDialog = false },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("إضافة إلى حزمة '${currentPack.name}'", fontWeight = FontWeight.Bold)
+                            Text("رجوع")
+                        }
+
+                        if (currentPack != null) {
+                            Button(
+                                onClick = { saveAnimatedStickerToPack() },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen)
+                            ) {
+                                Text("تأكيد وحفظ", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
