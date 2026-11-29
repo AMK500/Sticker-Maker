@@ -118,7 +118,7 @@ fun VideoStickerStudioScreen(
         val pack = currentPack ?: return
         scope.launch {
             isProcessing = true
-            processingMessage = "جاري إنشاء وحفظ الملصق..."
+            processingMessage = "جاري إنشاء وتجهيز الملصق المتحرك لواتساب..."
 
             val cleanId = pack.identifier.replace("-", "_")
             val packDir = File(context.filesDir, "stickers_asset/$cleanId")
@@ -127,22 +127,21 @@ fun VideoStickerStudioScreen(
             val webpFileName = "sticker_${System.currentTimeMillis()}.webp"
             val stickerFile = File(packDir, webpFileName)
 
-            // Extract the selected video frame
-            val thumb = VideoProcessor.extractThumbnail(context, uri, startMs.toLong())
-            if (thumb != null) {
-                val processedBitmap = if (isCircularShape) {
-                    com.amk.stickermaker.media.ImageUtils.cropToCircle(thumb)
-                } else {
-                    thumb
-                }
-                val resized = com.amk.stickermaker.media.ImageUtils.resizeAndPad(processedBitmap, 512)
-                com.amk.stickermaker.media.ImageUtils.saveAsWebp(resized, stickerFile, 90 * 1024L)
-            }
+            // Create real Animated WebP from video!
+            val success = VideoProcessor.createAnimatedStickerFromVideo(
+                context = context,
+                videoUri = uri,
+                outputFile = stickerFile,
+                startMs = startMs.toLong(),
+                endMs = endMs.toLong(),
+                targetFrames = 12,
+                isCircular = isCircularShape
+            )
 
-            if (stickerFile.exists() && stickerFile.length() > 0L) {
+            if (success && stickerFile.exists() && stickerFile.length() > 0L) {
                 var audioFileName: String? = null
                 if (includeAudio) {
-                    processingMessage = "جاري استخراج الصوت النقي للملصق..."
+                    processingMessage = "جاري حفظ صوت المقطع..."
                     val audioFile = File(packDir, "audio_${System.currentTimeMillis()}.mp4")
                     val audioOk = VideoProcessor.trimVideoWithAudio(
                         context = context,
@@ -161,7 +160,7 @@ fun VideoStickerStudioScreen(
                     imageFileName = webpFileName,
                     emojis = listOf("🎬", "✨"),
                     size = stickerFile.length(),
-                    isAnimated = false,
+                    isAnimated = true,
                     isVideoStickerWithAudio = includeAudio,
                     audioFileName = audioFileName
                 )
@@ -169,11 +168,11 @@ fun VideoStickerStudioScreen(
                 isProcessing = false
                 showTestDialog = false
                 onSaveToPack(newSticker, stickerFile)
-                Toast.makeText(context, "تم حفظ الملصق بنجاح في الحزمة!", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "تم حفظ الملصق المتحرك بنجاح في الحزمة! 🎉", Toast.LENGTH_LONG).show()
                 onBackClick()
             } else {
                 isProcessing = false
-                Toast.makeText(context, "تعذر استخراج إطار الملصق من الفيديو", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "تعذر تحويل الفيديو لملصق متحرك، يرجى تقليل مدة المقطع", Toast.LENGTH_LONG).show()
             }
         }
     }

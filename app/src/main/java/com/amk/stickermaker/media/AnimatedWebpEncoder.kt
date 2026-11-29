@@ -52,12 +52,22 @@ object AnimatedWebpEncoder {
             // Assemble into Animated WebP RIFF container
             val animStream = ByteArrayOutputStream()
 
+            // Check if any frame contains transparency (ALPH or VP8L)
+            val hasAlpha = compressedFrames.any { frameBytes ->
+                val subChunks = extractWebpPayload(frameBytes)
+                subChunks.any { chunk ->
+                    val fourCC = String(chunk, 0, 4, Charsets.US_ASCII)
+                    fourCC == "ALPH" || fourCC == "VP8L"
+                }
+            }
+
             // 1. VP8X chunk
             animStream.write("VP8X".toByteArray(Charsets.US_ASCII))
             animStream.writeInt32LE(10) // Chunk size: 10 bytes
-            // Flags: bit 1 = animation (0x02), bit 4 = alpha (0x10) -> 0x12
-            animStream.write(0x12)
-            animStream.write(0x00) // Reserved
+            // Flags: bit 1 = animation (0x02), bit 4 = alpha (0x10)
+            val flags = if (hasAlpha) 0x12 else 0x02
+            animStream.write(flags)
+            animStream.write(0x00) // Reserved (3 bytes)
             animStream.write(0x00)
             animStream.write(0x00)
             // Canvas Width - 1 (3 bytes)
@@ -85,7 +95,7 @@ object AnimatedWebpEncoder {
                 anmfPayload.writeInt24LE(canvasHeight - 1)
                 // Frame Duration in ms (3 bytes)
                 anmfPayload.writeInt24LE(frameDurationMs)
-                // Flags: 0x02 = blend mode (0), dispose mode (0)
+                // Flags: 0x02 = do not blend (overwrite canvas), dispose = 0 (do not dispose)
                 anmfPayload.write(0x02)
 
                 // Write the extracted sub-chunks (ALPH, VP8/VP8L)

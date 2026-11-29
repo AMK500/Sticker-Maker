@@ -141,75 +141,103 @@ class StickerRepository(private val context: Context) {
             }
         }
 
+        val isAnimatedPack = pack.stickers.any { it.isAnimated || it.isVideoStickerWithAudio }
         val repairedStickers = mutableListOf<Sticker>()
 
         for (sticker in pack.stickers) {
             val file = File(packDir, sticker.imageFileName)
-            var bmp: android.graphics.Bitmap? = null
+            val isVideoSticker = sticker.isVideoStickerWithAudio || sticker.isAnimated
 
-            // 1. Try decoding existing WebP file
-            if (file.exists() && file.length() > 0L) {
-                try {
-                    bmp = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
-                } catch (ignored: Exception) {}
-            }
-
-            // 2. If unreadable, try extracting from audio/video in pack directory
-            if (bmp == null && !sticker.audioFileName.isNullOrBlank()) {
-                val videoFile = File(packDir, sticker.audioFileName)
-                if (videoFile.exists()) {
-                    val retriever = android.media.MediaMetadataRetriever()
-                    try {
-                        retriever.setDataSource(videoFile.absolutePath)
-                        bmp = retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    } catch (ignored: Exception) {}
-                    finally {
-                        try { retriever.release() } catch (ignored: Exception) {}
+            if (isAnimatedPack) {
+                if (isVideoSticker) {
+                    var validAnim = false
+                    if (file.exists() && file.length() in 1024L..(480 * 1024L)) {
+                        try {
+                            val header = file.readBytes().take(40).toByteArray()
+                            val s = String(header, Charsets.US_ASCII)
+                            if (s.contains("ANIM") || s.contains("ANMF")) {
+                                validAnim = true
+                            }
+                        } catch (ignored: Exception) {}
                     }
-                }
-            }
 
-            // 3. If still null, check any .mp4 file in pack directory
-            if (bmp == null) {
-                val mp4Files = packDir.listFiles { _, name -> name.endsWith(".mp4") }
-                if (!mp4Files.isNullOrEmpty()) {
-                    val retriever = android.media.MediaMetadataRetriever()
-                    try {
-                        retriever.setDataSource(mp4Files.first().absolutePath)
-                        bmp = retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    } catch (ignored: Exception) {}
-                    finally {
-                        try { retriever.release() } catch (ignored: Exception) {}
+                    if (!validAnim) {
+                        val videoFile = if (!sticker.audioFileName.isNullOrBlank()) {
+                            File(packDir, sticker.audioFileName)
+                        } else {
+                            packDir.listFiles { _, name -> name.endsWith(".mp4") }?.firstOrNull()
+                        }
+
+                        if (videoFile != null && videoFile.exists()) {
+                            kotlinx.coroutines.runBlocking {
+                                com.amk.stickermaker.media.VideoProcessor.createAnimatedStickerFromVideo(
+                                    context = context,
+                                    videoUri = android.net.Uri.fromFile(videoFile),
+                                    outputFile = file,
+                                    startMs = 0L,
+                                    endMs = 2500L,
+                                    targetFrames = 12
+                                )
+                            }
+                        }
                     }
+
+                    repairedStickers.add(
+                        sticker.copy(
+                            size = file.length(),
+                            isAnimated = true
+                        )
+                    )
+                } else {
+                    // Static photo in animated pack -> convert to 2-frame animated WebP
+                    var bmp: android.graphics.Bitmap? = null
+                    if (file.exists() && file.length() > 0L) {
+                        try {
+                            bmp = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+                        } catch (ignored: Exception) {}
+                    }
+                    if (bmp != null) {
+                        com.amk.stickermaker.media.VideoProcessor.createAnimatedWebpFromStatic(bmp, file)
+                    }
+                    repairedStickers.add(
+                        sticker.copy(
+                            size = file.length(),
+                            isAnimated = true
+                        )
+                    )
                 }
-            }
-
-            // 4. Fallback placeholder so sticker count never drops below 3
-            if (bmp == null) {
-                bmp = android.graphics.Bitmap.createBitmap(512, 512, android.graphics.Bitmap.Config.ARGB_8888)
-                val canvas = android.graphics.Canvas(bmp)
-                val paint = android.graphics.Paint().apply {
-                    color = android.graphics.Color.parseColor("#128C7E")
-                    isAntiAlias = true
+            } else {
+                // Static pack: All stickers are standard static WebP < 90KB
+                var bmp: android.graphics.Bitmap? = null
+                if (file.exists() && file.length() > 0L) {
+                    try {
+                        bmp = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+                    } catch (ignored: Exception) {}
                 }
-                canvas.drawRoundRect(20f, 20f, 492f, 492f, 40f, 40f, paint)
-            }
+                if (bmp == null) {
+                    bmp = android.graphics.Bitmap.createBitmap(512, 512, android.graphics.Bitmap.Config.ARGB_8888)
+                    val canvas = android.graphics.Canvas(bmp)
+                    val paint = android.graphics.Paint().apply {
+                        color = android.graphics.Color.parseColor("#128C7E")
+                        isAntiAlias = true
+                    }
+                    canvas.drawRoundRect(20f, 20f, 492f, 492f, 40f, 40f, paint)
+                }
+                val resized = com.amk.stickermaker.media.ImageUtils.resizeAndPad(bmp, 512)
+                com.amk.stickermaker.media.ImageUtils.saveAsWebp(resized, file, 90 * 1024L)
 
-            // 5. Re-encode strictly as 512x512 WebP < 90KB
-            val resized = com.amk.stickermaker.media.ImageUtils.resizeAndPad(bmp, 512)
-            com.amk.stickermaker.media.ImageUtils.saveAsWebp(resized, file, 90 * 1024L)
-
-            repairedStickers.add(
-                sticker.copy(
-                    size = file.length(),
-                    isAnimated = false
+                repairedStickers.add(
+                    sticker.copy(
+                        size = file.length(),
+                        isAnimated = false
+                    )
                 )
-            )
+            }
         }
 
         val repairedPack = pack.copy(
             identifier = cleanId,
-            animatedStickerPack = false,
+            animatedStickerPack = isAnimatedPack,
             stickers = repairedStickers
         )
 

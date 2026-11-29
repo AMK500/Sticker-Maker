@@ -150,22 +150,29 @@ object VideoProcessor {
         outputFile: File,
         startMs: Long,
         endMs: Long,
-        targetFrames: Int = 14
+        targetFrames: Int = 12,
+        isCircular: Boolean = false
     ): Boolean = withContext(Dispatchers.IO) {
         val duration = (endMs - startMs).coerceIn(800L, 3000L) // WhatsApp allows max 3 sec
-        val frames = extractFrames(context, videoUri, startMs, startMs + duration, maxFrames = targetFrames)
-        if (frames.isEmpty()) return@withContext false
+        val rawFrames = extractFrames(context, videoUri, startMs, startMs + duration, maxFrames = targetFrames)
+        if (rawFrames.isEmpty()) return@withContext false
+
+        val frames = if (isCircular) {
+            rawFrames.map { ImageUtils.cropToCircle(it) }
+        } else {
+            rawFrames
+        }
 
         val frameDuration = (duration / frames.size).toInt().coerceIn(60, 200)
 
-        // Try encoding with quality 65
-        var success = AnimatedWebpEncoder.encode(frames, outputFile, frameDurationMs = frameDuration, quality = 65)
+        // Try encoding with quality 60
+        var success = AnimatedWebpEncoder.encode(frames, outputFile, frameDurationMs = frameDuration, quality = 60)
 
-        // Ensure strictly under 500 KB (WhatsApp hard limit)
-        if (outputFile.exists() && outputFile.length() > 470 * 1024) {
+        // Ensure strictly under 480 KB (WhatsApp hard limit is 500 KB)
+        if (outputFile.exists() && outputFile.length() > 460 * 1024) {
             val halfFrames = frames.filterIndexed { index, _ -> index % 2 == 0 }
             val newDuration = frameDuration * 2
-            success = AnimatedWebpEncoder.encode(halfFrames, outputFile, frameDurationMs = newDuration, quality = 45)
+            success = AnimatedWebpEncoder.encode(halfFrames, outputFile, frameDurationMs = newDuration, quality = 40)
         }
 
         success && outputFile.exists() && outputFile.length() < 500 * 1024
