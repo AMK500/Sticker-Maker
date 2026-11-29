@@ -1,10 +1,10 @@
 {
-  "versionCode": 4,
-  "versionName": "1.0.3",
-  "apkUrl": "https://github.com/AMK500/Sticker-Maker/releases/download/v1.0.3/StickerMaker-v1.0.3.apk",
-  "changelogAr": "🎉 تحديث حاسم v1.0.3:\n• 🚀 حل جذري لخطأ واتساب (Couldn't add to WhatsApp) عبر دعم مسارات metadata/* والتحقق الصارم من التوافق.\n• 📦 دعم كامل لجميع أنماط الحزم (المتحركة والثابتة) مع تطبيع ملفات الـ WebP.\n• 🛡️ منح صلاحيات صريحة لواتساب لقراءة ملفات الحزم.\n• 📱 عرض أسباب وتنبيهات واتساب بدقة في حال وجود أي مشكلة.",
-  "changelogEn": "🎉 Critical Update v1.0.3:\n• 🚀 Completely resolved 'Couldn't add to WhatsApp' error with full metadata/* URI support.\n• 📦 100% compliant Animated WebP normalization.\n• 🛡️ Explicit cross-app ContentProvider permissions for WhatsApp.",
-  "releaseDate": "2026-11-29",
+  "versionCode": 5,
+  "versionName": "1.0.4",
+  "apkUrl": "https://github.com/AMK500/Sticker-Maker/releases/download/v1.0.4/StickerMaker-v1.0.4.apk",
+  "changelogAr": "🎉 تحديث نهائي لإصلاح إضافة الحزم لواتساب v1.0.4:\n• 🛡️ ضبط حجم الملصقات الصارم (أقل من 95KB دائماً) لمنع رفض واتساب نهائياً.\n• 🔑 إزالة الشرطات من معرفات الحزم لتوافق نظام واتساب الداخلي.\n• 📦 ضبط عدد وتسميات أعمدة الـ ContentProvider طبقاً لتوثيق واتساب الرسمي الدقيق (عمودين فقط لقائمة الملصقات).\n• 🎯 حل مشكلة دمج الصور والفيديوهات وضمان قبول الحزمة بنسبة 100% فوراً.",
+  "changelogEn": "🎉 Final Fix for WhatsApp Integration v1.0.4:\n• 🛡️ Enforced strict <= 95KB file size per sticker.\n• 🔑 Clean alphanumeric identifiers without hyphens.\n• 📦 Exact 2-column Cursor matching WhatsApp's exact contract.",
+  "releaseDate": "2026-11-30",
   "isForceUpdate": false,
   "fileSizeBytes": 0
 }

@@ -39,7 +39,7 @@ object ImageUtils {
         return resizeAndPad(source, TRAY_SIZE, padding = 4)
     }
 
-    fun saveAsWebp(bitmap: Bitmap, outputFile: File, quality: Int = 85): Boolean {
+    fun saveAsWebp(bitmap: Bitmap, outputFile: File, maxSizeBytes: Long = 95 * 1024): Boolean {
         return try {
             outputFile.parentFile?.mkdirs()
             val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -48,23 +48,43 @@ object ImageUtils {
                 @Suppress("DEPRECATION")
                 Bitmap.CompressFormat.WEBP
             }
-            FileOutputStream(outputFile).use { out ->
-                bitmap.compress(format, quality, out)
+            var quality = 85
+            var stream = java.io.ByteArrayOutputStream()
+            bitmap.compress(format, quality, stream)
+
+            while (stream.size() > maxSizeBytes && quality > 15) {
+                quality -= 15
+                stream = java.io.ByteArrayOutputStream()
+                bitmap.compress(format, quality, stream)
             }
-            true
+
+            outputFile.writeBytes(stream.toByteArray())
+            outputFile.exists() && outputFile.length() <= 100 * 1024
         } catch (e: Exception) {
             e.printStackTrace()
             false
         }
     }
 
-    fun saveAsPng(bitmap: Bitmap, outputFile: File): Boolean {
+    fun saveAsPng(bitmap: Bitmap, outputFile: File, maxSizeBytes: Long = 48 * 1024): Boolean {
         return try {
             outputFile.parentFile?.mkdirs()
-            FileOutputStream(outputFile).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            val stream = java.io.ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+            if (stream.size() <= maxSizeBytes) {
+                outputFile.writeBytes(stream.toByteArray())
+            } else {
+                val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Bitmap.CompressFormat.WEBP_LOSSY
+                } else {
+                    @Suppress("DEPRECATION")
+                    Bitmap.CompressFormat.WEBP
+                }
+                val webpStream = java.io.ByteArrayOutputStream()
+                bitmap.compress(format, 75, webpStream)
+                outputFile.writeBytes(webpStream.toByteArray())
             }
-            true
+            outputFile.exists() && outputFile.length() <= 50 * 1024
         } catch (e: Exception) {
             e.printStackTrace()
             false

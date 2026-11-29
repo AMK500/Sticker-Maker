@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
                                 onSaveToPack = { newSticker, _ ->
                                     targetPack?.let { p ->
                                         val updated = p.stickers.toMutableList().apply { add(newSticker) }
-                                        repository.addOrUpdatePack(p.copy(stickers = updated, animatedStickerPack = true))
+                                        repository.addOrUpdatePack(p.copy(stickers = updated, animatedStickerPack = false))
                                     }
                                 }
                             )
@@ -193,7 +193,7 @@ class MainActivity : ComponentActivity() {
                                     onClick = {
                                         if (packName.isNotBlank() && publisherName.isNotBlank()) {
                                             val newPack = StickerPack(
-                                                identifier = UUID.randomUUID().toString(),
+                                                identifier = "pack_${System.currentTimeMillis()}",
                                                 name = packName.trim(),
                                                 publisher = publisherName.trim(),
                                                 trayImageFile = "tray_icon.png"

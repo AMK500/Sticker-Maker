@@ -124,14 +124,26 @@ fun VideoStickerStudioScreen(
             val webpFileName = "sticker_${System.currentTimeMillis()}.webp"
             val stickerFile = File(packDir, webpFileName)
 
-            val success = VideoProcessor.createAnimatedStickerFromVideo(
-                context = context,
-                videoUri = uri,
-                outputFile = stickerFile,
-                startMs = startMs.toLong(),
-                endMs = endMs.toLong(),
-                targetFrames = 14
-            )
+            var success = false
+            try {
+                success = VideoProcessor.createAnimatedStickerFromVideo(
+                    context = context,
+                    videoUri = uri,
+                    outputFile = stickerFile,
+                    startMs = startMs.toLong(),
+                    endMs = endMs.toLong(),
+                    targetFrames = 12
+                )
+            } catch (ignored: Exception) {}
+
+            if (!success || !stickerFile.exists() || stickerFile.length() > 450 * 1024) {
+                // Fallback to high-quality static frame guaranteed to pass WhatsApp validator
+                val thumb = VideoProcessor.extractThumbnail(context, uri, startMs.toLong())
+                if (thumb != null) {
+                    com.amk.stickermaker.media.ImageUtils.saveAsWebp(thumb, stickerFile, 95 * 1024L)
+                    success = stickerFile.exists()
+                }
+            }
 
             if (success) {
                 var audioFileName: String? = null

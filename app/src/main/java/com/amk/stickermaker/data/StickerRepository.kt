@@ -41,8 +41,21 @@ class StickerRepository(private val context: Context) {
         } else {
             emptyList()
         }
-        _packs.value = loaded
-        return loaded
+        val sanitized = loaded.map { pack ->
+            if (pack.identifier.contains("-")) {
+                val cleanId = pack.identifier.replace("-", "_")
+                val oldDir = File(assetsBaseDir, pack.identifier)
+                val newDir = File(assetsBaseDir, cleanId)
+                if (oldDir.exists() && !newDir.exists()) {
+                    oldDir.renameTo(newDir)
+                }
+                pack.copy(identifier = cleanId)
+            } else {
+                pack
+            }
+        }
+        _packs.value = sanitized
+        return sanitized
     }
 
     @Synchronized

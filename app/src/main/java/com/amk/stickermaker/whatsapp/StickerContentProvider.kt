@@ -8,6 +8,7 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import com.amk.stickermaker.data.StickerRepository
 import java.io.File
 import java.io.FileNotFoundException
@@ -15,25 +16,29 @@ import java.io.FileNotFoundException
 class StickerContentProvider : ContentProvider() {
 
     companion object {
+        private const val TAG = "StickerProvider"
         const val AUTHORITY = "com.amk.stickermaker.stickercontentprovider"
+
         const val METADATA = "metadata"
         private const val METADATA_CODE = 1
         private const val METADATA_COMMITTED = "metadata_committed"
         private const val METADATA_COMMITTED_CODE = 2
         private const val METADATA_BY_ID_CODE = 3
-        private const val STICKERS = "stickers"
+
+        const val STICKERS = "stickers"
         private const val STICKERS_CODE = 4
-        private const val STICKERS_ASSET = "stickers_asset"
+
+        const val STICKERS_ASSET = "stickers_asset"
         private const val STICKERS_ASSET_CODE = 5
         private const val STICKER_PACK_TRAY_ICON_CODE = 6
 
-        // Metadata table columns
-        const val STICKER_PACK_IDENTIFIER = "sticker_pack_identifier"
-        const val STICKER_PACK_NAME = "sticker_pack_name"
-        const val STICKER_PACK_PUBLISHER = "sticker_pack_publisher"
-        const val STICKER_PACK_ICON = "sticker_pack_icon"
-        const val ANDROID_APP_DOWNLOAD_LINK = "android_play_store_link"
-        const val IOS_APP_DOWNLOAD_LINK = "ios_app_download_link"
+        // Exact column names from WhatsApp official spec (Do not modify)
+        const val STICKER_PACK_IDENTIFIER_IN_QUERY = "sticker_pack_identifier"
+        const val STICKER_PACK_NAME_IN_QUERY = "sticker_pack_name"
+        const val STICKER_PACK_PUBLISHER_IN_QUERY = "sticker_pack_publisher"
+        const val STICKER_PACK_ICON_IN_QUERY = "sticker_pack_icon"
+        const val ANDROID_APP_DOWNLOAD_LINK_IN_QUERY = "android_play_store_link"
+        const val IOS_APP_DOWNLOAD_LINK_IN_QUERY = "ios_app_download_link"
         const val PUBLISHER_EMAIL = "sticker_pack_publisher_email"
         const val PUBLISHER_WEBSITE = "sticker_pack_publisher_website"
         const val PRIVACY_POLICY_WEBSITE = "sticker_pack_privacy_policy_website"
@@ -42,10 +47,8 @@ class StickerContentProvider : ContentProvider() {
         const val AVOID_CACHE = "whatsapp_will_not_cache_stickers"
         const val ANIMATED_STICKER_PACK = "animated_sticker_pack"
 
-        // Sticker table columns
-        const val STICKER_FILE_NAME = "sticker_file_name"
-        const val STICKER_FILE_EMOJI = "sticker_emoji"
-        const val STICKER_ACCESSIBILITY_TEXT = "sticker_accessibility_text"
+        const val STICKER_FILE_NAME_IN_QUERY = "sticker_file_name"
+        const val STICKER_FILE_EMOJI_IN_QUERY = "sticker_emoji"
 
         private val MATCHER = UriMatcher(UriMatcher.NO_MATCH).apply {
             addURI(AUTHORITY, METADATA, METADATA_CODE)
@@ -75,18 +78,18 @@ class StickerContentProvider : ContentProvider() {
         sortOrder: String?
     ): Cursor? {
         val code = MATCHER.match(uri)
-        return when (code) {
+        Log.d(TAG, "query: $uri -> matched code $code")
+        val cursor: Cursor? = when (code) {
             METADATA_CODE, METADATA_COMMITTED_CODE -> getPackMetadataCursor(null)
             METADATA_BY_ID_CODE -> {
-                val packIdentifier = uri.lastPathSegment
-                getPackMetadataCursor(packIdentifier)
+                val packId = uri.lastPathSegment
+                getPackMetadataCursor(packId)
             }
             STICKERS_CODE -> {
-                val packIdentifier = uri.lastPathSegment ?: return null
-                getStickersCursor(packIdentifier)
+                val packId = uri.lastPathSegment ?: ""
+                getStickersCursor(packId)
             }
             else -> {
-                // Fallback: check if path contains metadata or stickers
                 val segments = uri.pathSegments
                 if (segments.isNotEmpty() && segments[0] == METADATA) {
                     val packId = if (segments.size > 1) segments[1] else null
@@ -99,16 +102,18 @@ class StickerContentProvider : ContentProvider() {
                 }
             }
         }
+        cursor?.setNotificationUri(context?.contentResolver, uri)
+        return cursor
     }
 
     private fun getPackMetadataCursor(packIdentifier: String?): Cursor {
         val columns = arrayOf(
-            STICKER_PACK_IDENTIFIER,
-            STICKER_PACK_NAME,
-            STICKER_PACK_PUBLISHER,
-            STICKER_PACK_ICON,
-            ANDROID_APP_DOWNLOAD_LINK,
-            IOS_APP_DOWNLOAD_LINK,
+            STICKER_PACK_IDENTIFIER_IN_QUERY,
+            STICKER_PACK_NAME_IN_QUERY,
+            STICKER_PACK_PUBLISHER_IN_QUERY,
+            STICKER_PACK_ICON_IN_QUERY,
+            ANDROID_APP_DOWNLOAD_LINK_IN_QUERY,
+            IOS_APP_DOWNLOAD_LINK_IN_QUERY,
             PUBLISHER_EMAIL,
             PUBLISHER_WEBSITE,
             PRIVACY_POLICY_WEBSITE,
@@ -120,16 +125,20 @@ class StickerContentProvider : ContentProvider() {
         val cursor = MatrixCursor(columns)
         val allPacks = repository.loadPacks()
         val packs = if (!packIdentifier.isNullOrBlank()) {
-            allPacks.filter { it.identifier == packIdentifier }
+            allPacks.filter {
+                it.identifier == packIdentifier ||
+                it.identifier.replace("-", "_") == packIdentifier.replace("-", "_")
+            }
         } else {
             allPacks
         }
 
         for (pack in packs) {
             repository.ensureTrayIcon(pack)
+            val cleanId = pack.identifier.replace("-", "_")
             cursor.addRow(
                 arrayOf<Any?>(
-                    pack.identifier,
+                    cleanId,
                     pack.name,
                     pack.publisher,
                     pack.trayImageFile.ifBlank { "tray_icon.png" },
@@ -139,8 +148,8 @@ class StickerContentProvider : ContentProvider() {
                     pack.publisherWebsite,
                     pack.privacyPolicyWebsite,
                     pack.licenseAgreementWebsite,
-                    pack.imageDataVersion,
-                    if (pack.avoidCache) 1 else 0,
+                    "1", // image_data_version
+                    0,   // avoid_cache
                     if (pack.animatedStickerPack) 1 else 0
                 )
             )
@@ -150,19 +159,23 @@ class StickerContentProvider : ContentProvider() {
 
     private fun getStickersCursor(packIdentifier: String): Cursor {
         val columns = arrayOf(
-            STICKER_FILE_NAME,
-            STICKER_FILE_EMOJI,
-            STICKER_ACCESSIBILITY_TEXT
+            STICKER_FILE_NAME_IN_QUERY,
+            STICKER_FILE_EMOJI_IN_QUERY
         )
         val cursor = MatrixCursor(columns)
-        val pack = repository.getPack(packIdentifier)
+        val allPacks = repository.loadPacks()
+        val pack = allPacks.find {
+            it.identifier == packIdentifier ||
+            it.identifier.replace("-", "_") == packIdentifier.replace("-", "_")
+        }
+
         if (pack != null) {
             for (sticker in pack.stickers) {
+                val emojis = if (sticker.emojis.isNotEmpty()) sticker.emojis.take(3).joinToString(",") else "😀"
                 cursor.addRow(
                     arrayOf<Any?>(
                         sticker.imageFileName,
-                        sticker.emojis.joinToString(","),
-                        ""
+                        emojis
                     )
                 )
             }
@@ -181,35 +194,29 @@ class StickerContentProvider : ContentProvider() {
     }
 
     override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor? {
+        Log.d(TAG, "openAssetFile: $uri")
         val segments = uri.pathSegments
         if (segments.isEmpty()) {
             throw FileNotFoundException("Invalid URI: $uri")
         }
 
         val fileName = segments.last()
-        val packIdentifier = if (segments.size >= 3) {
-            segments[segments.size - 2]
-        } else if (segments.size == 2 && segments[0] == STICKERS_ASSET) {
-            val allPacks = repository.loadPacks()
-            allPacks.find { it.trayImageFile == fileName || it.stickers.any { s -> s.imageFileName == fileName } }?.identifier ?: ""
+        val allPacks = repository.loadPacks()
+
+        val pack = if (segments.size >= 3) {
+            val packId = segments[segments.size - 2]
+            allPacks.find { it.identifier == packId || it.identifier.replace("-", "_") == packId }
         } else {
-            ""
+            allPacks.find { it.trayImageFile == fileName || it.stickers.any { s -> s.imageFileName == fileName } } ?: allPacks.firstOrNull()
         }
 
-        val pack = if (packIdentifier.isNotEmpty()) repository.getPack(packIdentifier) else repository.loadPacks().firstOrNull()
         if (pack != null) {
             repository.ensureTrayIcon(pack)
         }
 
-        val targetDir = if (pack != null) {
-            repository.getPackDirectory(pack.identifier)
-        } else {
-            File(context?.filesDir, "stickers_asset")
-        }
+        val packDir = if (pack != null) repository.getPackDirectory(pack.identifier) else File(context?.filesDir, "stickers_asset")
+        var targetFile = File(packDir, fileName)
 
-        var targetFile = File(targetDir, fileName)
-
-        // If not found in specific folder, search anywhere in stickers_asset directory
         if (!targetFile.exists() || targetFile.length() == 0L) {
             val baseDir = File(context?.filesDir, "stickers_asset")
             val found = baseDir.walkTopDown().firstOrNull { it.name == fileName && it.length() > 0L }

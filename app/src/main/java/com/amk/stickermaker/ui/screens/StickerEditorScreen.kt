@@ -223,7 +223,7 @@ fun StickerEditorScreen(
                                                 val packDir = File(context.filesDir, "stickers_asset/${currentPack.identifier}")
                                                 packDir.mkdirs()
                                                 val file = File(packDir, fileName)
-                                                ImageUtils.saveAsWebp(finalBitmap, file, 85)
+                                                ImageUtils.saveAsWebp(finalBitmap, file, 95 * 1024L)
 
                                                 val sticker = Sticker(
                                                     imageFileName = fileName,
