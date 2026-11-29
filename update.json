@@ -1,9 +1,9 @@
 {
-  "versionCode": 1,
-  "versionName": "1.0.0",
-  "apkUrl": "https://github.com/AMK500/Sticker-Maker/releases/download/v1.0.0/StickerMaker-v1.0.0.apk",
-  "changelogAr": "🎉 الإطلاق الأول لتطبيق صانع ملصقات واتساب الاحترافي:\n• ✨ دعم ميزة ملصقات الفيديو بالصوت في واتساب وإرسالها مباشرة لمحادثاتك.\n• 🖼️ دعم جميع صيغ الصور والفيديو: PNG, JPG, GIF, WebP, MP4, MKV, MOV.\n• ✂️ أستوديو مونتاج واقتصاص زمني للفيديو واختيار أشكال دائرية ومربعة.\n• 📦 تصدير الحزم مباشرة إلى واتساب الرسمي وواتساب للأعمال بنقرة واحدة.\n• 🔄 نظام فحص وتنزيل التحديثات التلقائي من داخل التطبيق عبر GitHub.",
-  "changelogEn": "🎉 First Official Release of Professional WhatsApp Sticker Maker:\n• ✨ WhatsApp Video Stickers with Audio support.\n• 🖼️ Support for all image and video formats (PNG, JPG, GIF, WebP, MP4, MKV, MOV).\n• ✂️ Video Studio with quick trim, audio toggle, and circular/square masking.\n• 📦 Direct 1-tap export to WhatsApp and WhatsApp Business.\n• 🔄 Seamless In-App GitHub Updates with one-click install.",
+  "versionCode": 2,
+  "versionName": "1.0.1",
+  "apkUrl": "https://github.com/AMK500/Sticker-Maker/releases/download/v1.0.1/StickerMaker-v1.0.1.apk",
+  "changelogAr": "🎉 تحديث جديد v1.0.1:\n• 🎬 دعم ملصقات الفيديو بالصوت في واتساب وإرسالها مباشرة لمحادثاتك.\n• 🖼️ دعم جميع صيغ الصور والفيديو: PNG, JPG, GIF, WebP, MP4, MKV, MOV.\n• ✂️ أستوديو مونتاج واقتصاص زمني للفيديو واختيار أشكال دائرية ومربعة.\n• 📦 تصدير الحزم مباشرة إلى واتساب الرسمي وواتساب للأعمال بنقرة واحدة.\n• 🔄 نظام فحص وتنزيل التحديثات التلقائي من داخل التطبيق عبر GitHub.",
+  "changelogEn": "🎉 Update v1.0.1:\n• 🎬 WhatsApp Video Stickers with Audio support.\n• 🖼️ Support for all image and video formats (PNG, JPG, GIF, WebP, MP4, MKV, MOV).\n• ✂️ Video Studio with quick trim, audio toggle, and circular/square masking.\n• 📦 Direct 1-tap export to WhatsApp and WhatsApp Business.\n• 🔄 Seamless In-App GitHub Updates with one-click install.",
   "releaseDate": "2026-11-29",
   "isForceUpdate": false,
   "fileSizeBytes": 0
