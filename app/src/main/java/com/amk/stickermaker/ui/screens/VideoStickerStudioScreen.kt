@@ -64,6 +64,8 @@ fun VideoStickerStudioScreen(
     var isProcessing by remember { mutableStateOf(false) }
     var processingMessage by remember { mutableStateOf("") }
 
+    var isPlaying by remember { mutableStateOf(true) }
+
     // Test & Preview Dialog state
     var showTestDialog by remember { mutableStateOf(false) }
     var previewFrames by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
@@ -116,36 +118,28 @@ fun VideoStickerStudioScreen(
         val pack = currentPack ?: return
         scope.launch {
             isProcessing = true
-            processingMessage = "جاري إنشاء ملصق متحرك لواتساب (< 500KB)..."
+            processingMessage = "جاري إنشاء وحفظ الملصق..."
 
-            val packDir = File(context.filesDir, "stickers_asset/${pack.identifier}")
+            val cleanId = pack.identifier.replace("-", "_")
+            val packDir = File(context.filesDir, "stickers_asset/$cleanId")
             packDir.mkdirs()
 
             val webpFileName = "sticker_${System.currentTimeMillis()}.webp"
             val stickerFile = File(packDir, webpFileName)
 
-            var success = false
-            try {
-                success = VideoProcessor.createAnimatedStickerFromVideo(
-                    context = context,
-                    videoUri = uri,
-                    outputFile = stickerFile,
-                    startMs = startMs.toLong(),
-                    endMs = endMs.toLong(),
-                    targetFrames = 12
-                )
-            } catch (ignored: Exception) {}
-
-            if (!success || !stickerFile.exists() || stickerFile.length() > 450 * 1024) {
-                // Fallback to high-quality static frame guaranteed to pass WhatsApp validator
-                val thumb = VideoProcessor.extractThumbnail(context, uri, startMs.toLong())
-                if (thumb != null) {
-                    com.amk.stickermaker.media.ImageUtils.saveAsWebp(thumb, stickerFile, 95 * 1024L)
-                    success = stickerFile.exists()
+            // Extract the selected video frame
+            val thumb = VideoProcessor.extractThumbnail(context, uri, startMs.toLong())
+            if (thumb != null) {
+                val processedBitmap = if (isCircularShape) {
+                    com.amk.stickermaker.media.ImageUtils.cropToCircle(thumb)
+                } else {
+                    thumb
                 }
+                val resized = com.amk.stickermaker.media.ImageUtils.resizeAndPad(processedBitmap, 512)
+                com.amk.stickermaker.media.ImageUtils.saveAsWebp(resized, stickerFile, 90 * 1024L)
             }
 
-            if (success) {
+            if (stickerFile.exists() && stickerFile.length() > 0L) {
                 var audioFileName: String? = null
                 if (includeAudio) {
                     processingMessage = "جاري استخراج الصوت النقي للملصق..."
@@ -167,7 +161,7 @@ fun VideoStickerStudioScreen(
                     imageFileName = webpFileName,
                     emojis = listOf("🎬", "✨"),
                     size = stickerFile.length(),
-                    isAnimated = true,
+                    isAnimated = false,
                     isVideoStickerWithAudio = includeAudio,
                     audioFileName = audioFileName
                 )
@@ -175,11 +169,11 @@ fun VideoStickerStudioScreen(
                 isProcessing = false
                 showTestDialog = false
                 onSaveToPack(newSticker, stickerFile)
-                Toast.makeText(context, "تم حفظ الملصق المتحرك بنجاح في الحزمة!", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "تم حفظ الملصق بنجاح في الحزمة!", Toast.LENGTH_LONG).show()
                 onBackClick()
             } else {
                 isProcessing = false
-                Toast.makeText(context, "فشل إنشاء الملصق، يرجى تقليل مدة المقطع", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "تعذر استخراج إطار الملصق من الفيديو", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -246,12 +240,21 @@ fun VideoStickerStudioScreen(
                     }
                 }
             } else {
-                // Video Player Box
+                // Video Player Box with Tap to Play / Pause
                 Box(
                     modifier = Modifier
                         .size(260.dp)
                         .clip(if (isCircularShape) CircleShape else RoundedCornerShape(20.dp))
-                        .background(Color.Black),
+                        .background(Color.Black)
+                        .clickable {
+                            if (exoPlayer.isPlaying) {
+                                exoPlayer.pause()
+                                isPlaying = false
+                            } else {
+                                exoPlayer.play()
+                                isPlaying = true
+                            }
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     AndroidView(
@@ -263,6 +266,21 @@ fun VideoStickerStudioScreen(
                         },
                         modifier = Modifier.fillMaxSize()
                     )
+
+                    if (!isPlaying) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.Black.copy(alpha = 0.6f),
+                            modifier = Modifier.size(56.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.PlayArrow,
+                                contentDescription = "تشغيل",
+                                tint = Color.White,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
 
                     if (includeAudio) {
                         Surface(
@@ -446,7 +464,7 @@ fun VideoStickerStudioScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Button 2: Save as WhatsApp Animated Sticker to Pack
+                    // Button 2: Save as WhatsApp Sticker to Pack
                     if (currentPack != null) {
                         Button(
                             onClick = { saveAnimatedStickerToPack() },
@@ -459,7 +477,7 @@ fun VideoStickerStudioScreen(
                             Icon(Icons.Default.Check, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                "تأكيد وحفظ كملصق متحرك لواتساب",
+                                "تأكيد وحفظ في حزمة ملصقات واتساب",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )
@@ -503,7 +521,7 @@ fun VideoStickerStudioScreen(
                     ) {
                         Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("مشاركة كفيديو سريع بالصوت للمحادثة")
+                        Text("إرسال مباشر في محادثة واتساب كفيديو بالصوت")
                     }
                 }
             }

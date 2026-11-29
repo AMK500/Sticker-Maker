@@ -59,30 +59,15 @@ object WhatsAppUtil {
 
         val repo = (activity.application as? StickerApplication)?.repository
         val cleanIdentifier = pack.identifier.replace("-", "_")
-        val cleanPack = pack.copy(identifier = cleanIdentifier, animatedStickerPack = false)
+        
+        // 1. Repair and ensure all sticker files and tray icon are 100% compliant WebP & PNG
+        val cleanPack = repo?.repairAndPreparePackForWhatsApp(activity, pack.copy(identifier = cleanIdentifier))
+            ?: pack.copy(identifier = cleanIdentifier, animatedStickerPack = false)
 
         val packDir = repo?.getPackDirectory(cleanPack.identifier) ?: File(activity.filesDir, "stickers_asset/${cleanPack.identifier}")
         if (!packDir.exists()) packDir.mkdirs()
 
-        // 1. Ensure tray icon is strictly generated, 96x96 PNG < 50KB
-        repo?.ensureTrayIcon(cleanPack)
-
-        // 2. Strict WhatsApp Rule: All stickers must be valid 512x512 WebP strictly under 100KB (<= 95KB)
-        for (sticker in cleanPack.stickers) {
-            val file = File(packDir, sticker.imageFileName)
-            if (file.exists()) {
-                val bmp = BitmapFactory.decodeFile(file.absolutePath)
-                if (bmp != null) {
-                    val resized = ImageUtils.resizeAndPad(bmp, 512)
-                    ImageUtils.saveAsWebp(resized, file, 95 * 1024)
-                }
-            }
-        }
-
-        // Save normalized pack
-        repo?.addOrUpdatePack(cleanPack)
-
-        // 3. Grant URI read permission explicitly to WhatsApp for all provider endpoints
+        // 2. Grant URI read permission explicitly to WhatsApp for all provider endpoints
         try {
             val baseUri = Uri.parse("content://${StickerContentProvider.AUTHORITY}")
             val metadataUri = Uri.parse("content://${StickerContentProvider.AUTHORITY}/metadata")

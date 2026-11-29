@@ -39,7 +39,22 @@ object ImageUtils {
         return resizeAndPad(source, TRAY_SIZE, padding = 4)
     }
 
-    fun saveAsWebp(bitmap: Bitmap, outputFile: File, maxSizeBytes: Long = 95 * 1024): Boolean {
+    fun cropToCircle(source: Bitmap): Bitmap {
+        val size = minOf(source.width, source.height)
+        val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        val paint = Paint().apply {
+            isAntiAlias = true
+        }
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+        paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
+        val left = (size - source.width) / 2f
+        val top = (size - source.height) / 2f
+        canvas.drawBitmap(source, left, top, paint)
+        return output
+    }
+
+    fun saveAsWebp(bitmap: Bitmap, outputFile: File, maxSizeBytes: Long = 90 * 1024): Boolean {
         return try {
             outputFile.parentFile?.mkdirs()
             val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -70,20 +85,9 @@ object ImageUtils {
         return try {
             outputFile.parentFile?.mkdirs()
             val stream = java.io.ByteArrayOutputStream()
+            // Tray icon MUST strictly be PNG format for WhatsApp
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
-            if (stream.size() <= maxSizeBytes) {
-                outputFile.writeBytes(stream.toByteArray())
-            } else {
-                val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    Bitmap.CompressFormat.WEBP_LOSSY
-                } else {
-                    @Suppress("DEPRECATION")
-                    Bitmap.CompressFormat.WEBP
-                }
-                val webpStream = java.io.ByteArrayOutputStream()
-                bitmap.compress(format, 75, webpStream)
-                outputFile.writeBytes(webpStream.toByteArray())
-            }
+            outputFile.writeBytes(stream.toByteArray())
             outputFile.exists() && outputFile.length() <= 50 * 1024
         } catch (e: Exception) {
             e.printStackTrace()

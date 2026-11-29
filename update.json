@@ -1,9 +1,9 @@
 {
-  "versionCode": 5,
-  "versionName": "1.0.4",
-  "apkUrl": "https://github.com/AMK500/Sticker-Maker/releases/download/v1.0.4/StickerMaker-v1.0.4.apk",
-  "changelogAr": "🎉 تحديث نهائي لإصلاح إضافة الحزم لواتساب v1.0.4:\n• 🛡️ ضبط حجم الملصقات الصارم (أقل من 95KB دائماً) لمنع رفض واتساب نهائياً.\n• 🔑 إزالة الشرطات من معرفات الحزم لتوافق نظام واتساب الداخلي.\n• 📦 ضبط عدد وتسميات أعمدة الـ ContentProvider طبقاً لتوثيق واتساب الرسمي الدقيق (عمودين فقط لقائمة الملصقات).\n• 🎯 حل مشكلة دمج الصور والفيديوهات وضمان قبول الحزمة بنسبة 100% فوراً.",
-  "changelogEn": "🎉 Final Fix for WhatsApp Integration v1.0.4:\n• 🛡️ Enforced strict <= 95KB file size per sticker.\n• 🔑 Clean alphanumeric identifiers without hyphens.\n• 📦 Exact 2-column Cursor matching WhatsApp's exact contract.",
+  "versionCode": 6,
+  "versionName": "1.0.5",
+  "apkUrl": "https://github.com/AMK500/Sticker-Maker/releases/download/v1.0.5/StickerMaker-v1.0.5.apk",
+  "changelogAr": "🚀 تحديث جذري v1.0.5 لحل مشكلة الإضافة لواتساب نهائياً:\n• 🛠️ إصلاح شامل لمشكلة handleStickerPackPreviewResult/fail عبر إعادة معالجة وتشفير الملصقات لصيغة WebP القياسية الأصلية.\n• 🔒 إضافة إذن com.whatsapp.sticker.READ المعتمد رسمياً في نظام أندرويد لتمكين واتساب من قراءة الحزم.\n• 📏 ضبط طول ملفات AssetFileDescriptor بدقة متناهية لمنع انهيار مكتبة Fresco الداخلية في واتساب.\n• 🎬 تحسين استوديو الفيديو بالصوت: تشغيل ومعاينة مباشرة بنقرة واحدة، وحفظ الملصق وإضافته فوراً إلى حزمة واتساب أو مشاركته كفيديو.",
+  "changelogEn": "🚀 Major Update v1.0.5 - Complete WhatsApp Sticker Fix:\n• 🛠️ Fixed handleStickerPackPreviewResult/fail error via native WebP re-encoding and auto-repair.\n• 🔒 Added com.whatsapp.sticker.READ permission to manifest.\n• 📏 Accurate AssetFileDescriptor length to prevent Fresco native parser crash.\n• 🎬 Enhanced Video Studio with interactive playback, instant test, and direct WhatsApp sticker packaging.",
   "releaseDate": "2026-11-30",
   "isForceUpdate": false,
   "fileSizeBytes": 0

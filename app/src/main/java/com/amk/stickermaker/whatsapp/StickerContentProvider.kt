@@ -227,7 +227,7 @@ class StickerContentProvider : ContentProvider() {
 
         if (targetFile.exists() && targetFile.length() > 0L) {
             val pfd = ParcelFileDescriptor.open(targetFile, ParcelFileDescriptor.MODE_READ_ONLY)
-            return AssetFileDescriptor(pfd, 0, AssetFileDescriptor.UNKNOWN_LENGTH)
+            return AssetFileDescriptor(pfd, 0, targetFile.length())
         }
 
         throw FileNotFoundException("Sticker asset file not found: $uri -> ${targetFile.absolutePath}")
